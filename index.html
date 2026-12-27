@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Suivi d'heures annuel</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Heures">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#121212">
+
+<meta name="claude:search" content="Application de suivi du temps de travail sur l'année, pensée pour iPhone. On saisit chaque mois les heures ou les jours faits, on fixe un objectif annuel modifiable (1 500 h au départ) et la page indique si on est en avance ou en retard sur le prévisionnel, avec un graphique de cumul. Fond sombre pour le chiffre clé, fond clair pour la saisie. Aussi appelée feuille de temps, compteur d'heures ou suivi d'objectif annuel.">
+<style>
+/* Charte SMADE : Helvetica seule, neutres 0-4, accent pink (#7600B9 → #FF005B).
+   Mise en page : un bloc sombre pour le chiffre clé, puis une zone claire de réglages, de saisie et de graphique. */
+:root {
+  --n0: #FBFBFB;
+  --n1: #A7A6AB;
+  --n2: #606060;
+  --n3: #212121;
+  --n4: #121212;
+  --pink: #FF005B;
+  --violet: #7600B9;
+  --card: #FFFFFF;
+  --line: #E3E3E5;
+  --chip: #F0F0F1;
+  --font: Helvetica, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--n0); color: var(--n3); font-family: var(--font); -webkit-text-size-adjust: 100%; }
+body { font-size: 16px; line-height: 1.4; padding-bottom: env(safe-area-inset-bottom); }
+button, input { font-family: inherit; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+.dark :focus-visible { outline-color: #fff; }
+
+/* Bloc sombre */
+.dark { background: var(--n4); color: #fff; padding: calc(20px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 28px max(16px, env(safe-area-inset-left)); }
+.wrap { max-width: 560px; margin: 0 auto; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: var(--n1); margin: 0; }
+.year { display: flex; align-items: center; gap: 2px; }
+.year button { width: 44px; height: 44px; border: 0; background: transparent; color: #fff; font-size: 22px; border-radius: 22px; cursor: pointer; }
+.year output { min-width: 52px; text-align: center; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
+h1 { font-size: 26px; line-height: 1.15; margin: 8px 0 22px; font-weight: 700; text-wrap: balance; }
+.situation { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: var(--n1); margin: 0 0 4px; }
+.big { font-size: clamp(52px, 17vw, 76px); line-height: 1; font-weight: 700; color: var(--pink); margin: 0; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.status { font-size: 20px; font-weight: 700; margin: 10px 0 0; }
+.sentence { color: #D9D9DC; margin: 10px 0 0; font-size: 15px; max-width: 46ch; }
+
+/* Zone claire */
+main { padding: 20px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+h2 { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: var(--n2); margin: 8px 0 0; }
+
+.set { display: grid; gap: 14px; }
+.line-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.line-row > label, .line-row > span.lab { font-weight: 700; font-size: 15px; }
+.seg { display: inline-flex; border: 1px solid var(--n3); border-radius: 10px; overflow: hidden; }
+.seg button { min-height: 44px; padding: 0 18px; border: 0; background: var(--card); color: var(--n3); font-size: 16px; font-weight: 700; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--n4); color: #fff; }
+.field { width: 120px; min-height: 48px; padding: 0 12px; font-size: 20px; font-weight: 700; text-align: center; color: var(--n3); background: #fff; border: 1.5px solid var(--pink); border-radius: 10px; font-variant-numeric: tabular-nums; }
+.field.sm { width: 76px; font-size: 18px; }
+.hint { color: var(--n2); font-size: 13px; margin: 0; }
+
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stat .k { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--n2); margin: 0 0 6px; }
+.stat .v { font-size: 26px; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+.bar { height: 6px; background: var(--chip); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--violet), var(--pink)); border-radius: 3px; }
+
+.warn { color: var(--n3); font-size: 14px; border-left: 4px solid var(--pink); padding: 8px 12px; background: var(--card); margin: 0; }
+.cols, .m { display: grid; grid-template-columns: 1fr 96px 84px; gap: 8px; align-items: center; }
+.cols { padding: 0 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--n2); }
+.cols span:not(:first-child) { text-align: center; }
+.months { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.m { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 10px 10px 14px; }
+.m-name { font-weight: 700; font-size: 16px; }
+.m input { width: 100%; min-height: 44px; padding: 0 6px; text-align: center; font-size: 17px; font-weight: 700; color: var(--n3); background: #fff; border: 1.5px solid var(--pink); border-radius: 10px; font-variant-numeric: tabular-nums; }
+.m input.pin { border: 1px solid var(--n1); font-weight: 400; color: var(--n2); }
+.m input.pin.set { border-color: var(--n3); color: var(--n3); font-weight: 700; }
+.m input::placeholder { color: var(--n2); opacity: 1; font-weight: 400; }
+.meta { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 26px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 3px 10px; background: var(--chip); border: 1px solid var(--n1); border-radius: 999px; color: var(--n3); }
+.pill[hidden] { display: none; }
+.pill b { font-size: 11px; }
+.pill.late b { color: var(--pink); }
+.pill.ahead b { color: var(--n2); }
+.cum { font-size: 13px; color: var(--n2); font-variant-numeric: tabular-nums; }
+
+.chart svg { width: 100%; height: auto; display: block; }
+.chart .ax { fill: var(--n2); font-size: 11px; font-family: var(--font); }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .val { fill: var(--n3); font-size: 12px; font-weight: 700; font-family: var(--font); }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--n2); margin-top: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw-bar { width: 12px; height: 12px; border-radius: 2px; background: linear-gradient(180deg, var(--pink), var(--violet)); }
+.sw-line { width: 18px; height: 0; border-top: 3px solid var(--n2); }
+
+.note { font-size: 12px; color: var(--n2); margin: 0; line-height: 1.5; }
+.sync { font-size: 12px; color: var(--n2); margin: 0; }
+#msg { min-height: 20px; font-size: 14px; font-weight: 700; margin: 0; }
+@media (prefers-reduced-motion: no-preference) { .bar i { transition: width .3s ease; } }
+@media (min-width: 560px) { h1 { font-size: 32px; } }
+</style>
+</head>
+<body>
+
+<header class="dark">
+  <div class="wrap">
+    <div class="top">
+      <p class="eyebrow">Objectif annuel</p>
+      <div class="year" role="group" aria-label="Année">
+        <button type="button" id="yprev" aria-label="Année précédente">‹</button>
+        <output id="year" aria-live="polite">2027</output>
+        <button type="button" id="ynext" aria-label="Année suivante">›</button>
+      </div>
+    </div>
+    <h1 id="title">Suivi des 1 500 heures</h1>
+    <p class="situation" id="sit">Situation</p>
+    <p class="big" id="big">–</p>
+    <p class="status" id="status" aria-live="polite">En attente de saisie</p>
+    <p class="sentence" id="sentence"></p>
+  </div>
+</header>
+
+<main>
+  <div class="wrap stack">
+
+    <section class="card set" aria-label="Réglages">
+      <div class="line-row">
+        <span class="lab" id="unitlab">Je saisis en</span>
+        <div class="seg" role="group" aria-labelledby="unitlab">
+          <button type="button" data-u="h" aria-pressed="true">Heures</button>
+          <button type="button" data-u="j" aria-pressed="false">Jours</button>
+        </div>
+      </div>
+      <div class="line-row">
+        <label for="target">Objectif annuel <span id="tu">(h)</span></label>
+        <input class="field" id="target" type="text" inputmode="decimal" autocomplete="off" value="1500">
+      </div>
+      <p class="hint" id="targethint"></p>
+      <div class="line-row">
+        <label for="hpd">1 jour =</label>
+        <span><input class="field sm" id="hpd" type="text" inputmode="decimal" autocomplete="off" value="7"> <span style="font-weight:700">h</span></span>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="Chiffres à date">
+      <div class="card stat"><p class="k" id="k1">Réalisé à date</p><p class="v" id="v1">0</p></div>
+      <div class="card stat"><p class="k" id="k2">Prévu à date</p><p class="v" id="v2">0</p></div>
+      <div class="card stat"><p class="k" id="k3">Reste à faire</p><p class="v" id="v3">0</p></div>
+      <div class="card stat"><p class="k">% de l'objectif</p><p class="v" id="v4">0 %</p><div class="bar" aria-hidden="true"><i id="pbar"></i></div></div>
+    </section>
+
+    <h2>Saisie mensuelle</h2>
+    <p class="warn" id="warn" role="status" hidden></p>
+    <div class="cols" aria-hidden="true"><span>Mois</span><span id="c1">Fait (h)</span><span id="c2">Prévu (h)</span></div>
+    <ol class="months" id="months"></ol>
+    <p id="msg" role="status"></p>
+
+    <section class="card chart" aria-label="Graphique du cumul">
+      <h2 style="margin:0 0 8px">Cumul réalisé et prévu</h2>
+      <div id="chart"></div>
+      <div class="legend"><span><i class="sw-bar"></i>Cumul réalisé</span><span><i class="sw-line"></i>Cumul prévu</span></div>
+    </section>
+
+    <p class="note">Prévu par défaut : objectif ÷ 12, modifiable mois par mois (par exemple août plus bas). L'écart compare le cumul réalisé au cumul prévu jusqu'au dernier mois saisi. Objectif de départ de 1 500 h : donnée fournie par vous. Conversion jours/heures : 7 h par jour au départ, hypothèse à ajuster ci-dessus.</p>
+    <p class="sync" id="sync" aria-live="polite">Chargement…</p>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+  var DEFAULT_TARGET = 1500;           // objectif annuel fourni par l'utilisateur, en heures
+  var DEFAULT_CFG = { year: 2027, unit: 'h', hpd: 7 };
+  var LS_KEY = 'suivi-heures-v1';
+
+  // état : tout est stocké en heures, l'unité n'est qu'un mode d'affichage et de saisie
+  var state = { cfg: Object.assign({}, DEFAULT_CFG), years: {}, hours: {} };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+
+  /* ---------- stockage local (cache + secours hors compte) ---------- */
+  function lsLoad() {
+    try {
+      var s = JSON.parse(localStorage.getItem(LS_KEY));
+      if (s && s.cfg) { state = { cfg: Object.assign({}, DEFAULT_CFG, s.cfg), years: s.years || {}, hours: s.hours || {} }; }
+    } catch (e) { /* stockage indisponible */ }
+  }
+  function lsSave() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignoré */ } }
+
+  /* ---------- stockage dans le compte (db) ---------- */
+  var db = null, base = null, inflight = {};
+  function setSync(kind) {
+    var t = {
+      load: 'Synchronisation…',
+      ok: 'Enregistré dans votre compte.',
+      local: 'Enregistré sur cet appareil uniquement.',
+      slow: 'Connexion lente. Vos saisies sont gardées sur cet appareil.',
+      err: "Échec de l'enregistrement en ligne. Vos saisies sont gardées sur cet appareil."
+    }[kind];
+    $('sync').textContent = t;
+  }
+  function write(id, data) {
+    if (!db) return;
+    var q = inflight[id] || (inflight[id] = { busy: false, next: null });
+    q.next = { data: data };
+    pump(id);
+  }
+  function pump(id) {
+    var q = inflight[id];
+    if (q.busy || !q.next) return;
+    var job = q.next; q.next = null; q.busy = true;
+    var ref = db.doc(base + '/' + id);
+    var p = job.data === null ? ref.delete() : ref.set(job.data);
+    Promise.resolve(p).then(function () { setSync('ok'); }, function () { setSync('err'); }).then(function () { q.busy = false; pump(id); });
+  }
+  function pushAll() {
+    write('config', state.cfg);
+    Object.keys(state.years).forEach(function (y) { write('y-' + y, state.years[y]); });
+    Object.keys(state.hours).forEach(function (k) { write('h-' + k, { v: state.hours[k] }); });
+  }
+  function hasLocalData() { return Object.keys(state.hours).length > 0 || Object.keys(state.years).length > 0; }
+
+  /* ---------- unités ---------- */
+  function unit() { return state.cfg.unit === 'j' ? 'j' : 'h'; }
+  function hpd() { return state.cfg.hpd > 0 ? state.cfg.hpd : 7; }
+  function toDisp(h) { return unit() === 'h' ? h : h / hpd(); }
+  function fromDisp(x) { return unit() === 'h' ? x : x * hpd(); }
+  function digits() { return unit() === 'h' ? 1 : 2; }
+  var nf = {};
+  function fmt(x, d) {
+    d = d == null ? digits() : d;
+    if (!nf[d]) nf[d] = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: d });
+    var r = nf[d].format(Math.abs(x));
+    return (x < 0 && r !== '0' ? '−' : '') + r;
+  }
+  function fmtSigned(x) {
+    var r = Math.round(x * Math.pow(10, digits())) / Math.pow(10, digits());
+    return (r > 0 ? '+' : '') + fmt(r);
+  }
+  function inputText(x) {
+    var d = digits(), r = Math.round(x * Math.pow(10, d)) / Math.pow(10, d);
+    return String(r).replace('.', ',');
+  }
+  function parseNum(s) {            // null = vide, NaN = illisible
+    s = String(s).replace(/[\s\u00a0]/g, '').toLowerCase();
+    if (s === '') return null;
+    var m = /^(\d+)[h:](\d{1,2})?$/.exec(s);
+    if (m && unit() === 'h') { return +m[1] + (m[2] ? +m[2] / 60 : 0); }
+    if (!/^\d+([.,]\d*)?$|^[.,]\d+$/.test(s)) return NaN;
+    return Number(s.replace(',', '.'));
+  }
+
+  /* ---------- calculs ---------- */
+  function yearData() { return state.years[state.cfg.year] || { target: DEFAULT_TARGET, plan: {} }; }
+  function ensureYear() {
+    var y = state.cfg.year;
+    if (!state.years[y]) state.years[y] = { target: DEFAULT_TARGET, plan: {} };
+    if (!state.years[y].plan) state.years[y].plan = {};
+    return state.years[y];
+  }
+  function compute() {
+    var y = state.cfg.year, Y = yearData(), t = Y.target, dflt = t / 12;
+    var plan = [], hours = [], cumPlan = [], cumReal = [], cp = 0, cr = 0, n = 0;
+    for (var i = 0; i < 12; i++) {
+      var o = Y.plan && Y.plan[i] != null ? Y.plan[i] : null;
+      plan.push(o != null ? o : dflt);
+      var v = state.hours[y + '-' + pad(i + 1)];
+      hours.push(v == null ? null : v);
+      cp += plan[i]; cumPlan.push(cp);
+      if (v != null) { cr += v; n = i + 1; cumReal.push(cr); } else { cr += 0; cumReal.push(null); }
+    }
+    var real = hours.reduce(function (a, b) { return a + (b || 0); }, 0);
+    var prevu = n ? cumPlan[n - 1] : 0;
+    return { y: y, target: t, dflt: dflt, plan: plan, overrides: Y.plan || {}, hours: hours, cumPlan: cumPlan, cumReal: cumReal,
+             n: n, real: real, prevu: prevu, ecart: real - prevu, reste: Math.max(0, t - real), planTotal: cp };
+  }
+  function kind(e) {
+    var d = digits(), r = Math.round(toDisp(e) * Math.pow(10, d)) / Math.pow(10, d);
+    return r > 0 ? 'ahead' : r < 0 ? 'late' : 'even';
+  }
+
+  /* ---------- écriture des modifications ---------- */
+  function saveCfg() { lsSave(); write('config', state.cfg); }
+  function saveYear() { lsSave(); write('y-' + state.cfg.year, ensureYear()); }
+  function setHours(i, h) {
+    var key = state.cfg.year + '-' + pad(i + 1);
+    if (h == null) delete state.hours[key]; else state.hours[key] = h;
+    lsSave(); write('h-' + key, h == null ? null : { v: h }); update();
+  }
+  function setPlan(i, h) {
+    var Y = ensureYear();
+    if (h == null) delete Y.plan[i]; else Y.plan[i] = h;
+    saveYear(); update();
+  }
+  function setTarget(h) { ensureYear().target = h; saveYear(); update(); }
+
+  /* ---------- DOM des mois (créé une seule fois) ---------- */
+  var rows = [];
+  function buildMonths() {
+    var ol = $('months');
+    MONTHS.forEach(function (name, i) {
+      var li = document.createElement('li'); li.className = 'm';
+      var nm = document.createElement('div'); nm.className = 'm-name'; nm.textContent = name;
+      var hin = document.createElement('input'); hin.className = 'hin'; hin.type = 'text'; hin.inputMode = 'decimal'; hin.autocomplete = 'off'; hin.id = 'h' + i; hin.setAttribute('aria-label', 'Fait en ' + name.toLowerCase());
+      var pin = document.createElement('input'); pin.className = 'pin'; pin.type = 'text'; pin.inputMode = 'decimal'; pin.autocomplete = 'off'; pin.id = 'p' + i; pin.setAttribute('aria-label', 'Prévu en ' + name.toLowerCase());
+      var meta = document.createElement('div'); meta.className = 'meta';
+      var pill = document.createElement('span'); pill.className = 'pill'; pill.hidden = true;
+      var glyph = document.createElement('b'); glyph.setAttribute('aria-hidden', 'true');
+      var ptxt = document.createElement('span');
+      pill.appendChild(glyph); pill.appendChild(ptxt);
+      var cum = document.createElement('span'); cum.className = 'cum';
+      meta.appendChild(pill); meta.appendChild(cum);
+      li.appendChild(nm); li.appendChild(hin); li.appendChild(pin); li.appendChild(meta);
+      ol.appendChild(li);
+      rows.push({ hin: hin, pin: pin, pill: pill, glyph: glyph, ptxt: ptxt, cum: cum });
+      bind(hin, function () { var h = state.hours[state.cfg.year + '-' + pad(i + 1)]; return h == null ? '' : inputText(toDisp(h)); },
+        function (r) { setHours(i, r == null ? null : fromDisp(r)); }, true);
+      bind(pin, function () { var o = yearData().plan && yearData().plan[i]; return o == null ? '' : inputText(toDisp(o)); },
+        function (r) { setPlan(i, r == null ? null : fromDisp(r)); }, true);
+    });
+  }
+
+  function flash(t) {
+    $('msg').textContent = t;
+    clearTimeout(flash.t);
+    flash.t = setTimeout(function () { $('msg').textContent = ''; }, 5000);
+  }
+
+  // saisie : enregistre après une courte pause, et à la sortie du champ
+  function bind(el, current, apply, allowEmpty) {
+    var t;
+    function run(final) {
+      var r = parseNum(el.value);
+      var bad = Number.isNaN(r) || (r != null && r < 0) || (r == null && !allowEmpty);
+      if (bad) {
+        if (final) { flash('Valeur non reconnue. Exemples : 7,5 ou 7h30.'); el.value = current(); }
+        return;
+      }
+      apply(r);
+    }
+    el.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { run(false); }, 700); });
+    el.addEventListener('change', function () { clearTimeout(t); run(true); });
+    el.addEventListener('blur', function () { clearTimeout(t); update(); });
+  }
+
+  /* ---------- affichage ---------- */
+  function setVal(el, text) { if (document.activeElement !== el) el.value = text; }
+
+  function update() {
+    var c = compute(), U = unit(), word = U === 'h' ? 'heures' : 'jours';
+    var f = function (h) { return fmt(toDisp(h)); };
+
+    $('year').textContent = c.y;
+    $('title').textContent = 'Suivi des ' + f(c.target) + ' ' + word;
+    document.querySelectorAll('.seg button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.u === U)); });
+    $('tu').textContent = '(' + U + ')';
+    setVal($('target'), inputText(toDisp(c.target)));
+    setVal($('hpd'), inputText(hpd()).replace(/,0+$/, ''));
+    $('targethint').textContent = (U === 'h' ? '= ' + fmt(c.target / hpd()) + ' jours' : '= ' + fmt(c.target, 1) + ' heures') +
+      ' · prévu par défaut : ' + f(c.dflt) + ' ' + U + ' par mois';
+    $('c1').textContent = 'Fait (' + U + ')';
+    $('c2').textContent = 'Prévu (' + U + ')';
+    $('k1').textContent = 'Réalisé à date (' + U + ')';
+    $('k2').textContent = 'Prévu à date (' + U + ')';
+    $('k3').textContent = 'Reste à faire (' + U + ')';
+
+    // bloc sombre
+    var k = kind(c.ecart);
+    if (!c.n) {
+      $('sit').textContent = 'Situation · aucune saisie';
+      $('big').textContent = '–';
+      $('status').textContent = 'En attente de saisie';
+      $('sentence').textContent = 'Saisissez les ' + word + ' du premier mois pour voir l\'écart avec le prévisionnel.';
+    } else {
+      $('sit').textContent = 'Situation après ' + MONTHS[c.n - 1].toLowerCase();
+      $('big').textContent = fmtSigned(toDisp(c.ecart)) + ' ' + U;
+      $('status').textContent = k === 'ahead' ? '▲ En avance' : k === 'late' ? '▼ En retard' : '● Dans le prévu';
+      var rest = 'Reste ' + f(c.reste) + ' ' + U;
+      $('sentence').textContent = 'Fait : ' + f(c.real) + ' ' + U + ' pour ' + f(c.prevu) + ' ' + U + ' prévues à date. ' +
+        (c.n < 12 ? rest + ', soit ' + f(c.reste / (12 - c.n)) + ' ' + U + '/mois sur les ' + (12 - c.n) + ' mois restants.' : rest + ' à faire.');
+    }
+
+    // chiffres
+    $('v1').textContent = f(c.real);
+    $('v2').textContent = f(c.prevu);
+    $('v3').textContent = f(c.reste);
+    var pct = c.target > 0 ? c.real / c.target * 100 : 0;
+    $('v4').textContent = Math.round(pct) + ' %';
+    $('pbar').style.width = Math.min(100, pct) + '%';
+
+    // avertissement si le prévu ne totalise plus l'objectif
+    var gap = Math.abs(c.planTotal - c.target) > 0.05;
+    $('warn').hidden = !gap;
+    if (gap) $('warn').textContent = 'Attention : le prévu des 12 mois totalise ' + f(c.planTotal) + ' ' + U + ' au lieu de ' + f(c.target) + ' ' + U + '.';
+
+    // mois
+    for (var i = 0; i < 12; i++) {
+      var r = rows[i], h = c.hours[i], has = h != null;
+      setVal(r.hin, has ? inputText(toDisp(h)) : '');
+      r.hin.placeholder = '–';
+      var ov = c.overrides[i] != null;
+      setVal(r.pin, ov ? inputText(toDisp(c.overrides[i])) : '');
+      r.pin.placeholder = inputText(toDisp(c.dflt));
+      r.pin.classList.toggle('set', ov);
+      if (has) {
+        var e = c.cumReal[i] - c.cumPlan[i], kk = kind(e);
+        r.pill.hidden = false;
+        r.pill.className = 'pill ' + kk;
+        r.glyph.textContent = kk === 'ahead' ? '▲' : kk === 'late' ? '▼' : '●';
+        r.ptxt.textContent = kk === 'even' ? 'Dans le prévu' : (kk === 'ahead' ? 'En avance de ' : 'En retard de ') + fmt(Math.abs(toDisp(e))) + ' ' + U;
+        r.cum.textContent = 'Cumul ' + f(c.cumReal[i]) + ' ' + U + ' · prévu ' + f(c.cumPlan[i]) + ' ' + U;
+      } else {
+        r.pill.hidden = true;
+        r.cum.textContent = 'Cumul prévu ' + f(c.cumPlan[i]) + ' ' + U;
+      }
+    }
+    drawChart(c);
+  }
+
+  /* ---------- graphique (SVG à une seule échelle) ---------- */
+  function niceStep(raw) {
+    var p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+  }
+  function drawChart(c) {
+    var W = 360, H = 220, L = 42, R = 10, T = 22, B = 26, pw = W - L - R, ph = H - T - B;
+    var tops = [c.target, c.cumPlan[11]].concat(c.cumReal.filter(function (x) { return x != null; }));
+    var topD = toDisp(Math.max.apply(null, tops));
+    if (!(topD > 0)) topD = 1;
+    var step = niceStep(topD / 4), maxD = step * Math.ceil(topD / step);
+    var ymax = fromDisp(maxD);
+    var y = function (h) { return T + ph * (1 - h / ymax); };
+    var band = pw / 12, bw = band * 0.56, s = '';
+    for (var v = 0; v <= maxD + 1e-9; v += step) {
+      var yy = y(fromDisp(v)).toFixed(1);
+      s += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '"/>';
+      s += '<text class="ax" x="' + (L - 6) + '" y="' + (+yy + 4) + '" text-anchor="end">' + fmt(v, 1) + '</text>';
+    }
+    s += '<defs><linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF005B"/><stop offset="1" stop-color="#7600B9"/></linearGradient></defs>';
+    var last = -1;
+    for (var i = 0; i < 12; i++) {
+      var x = L + band * i + (band - bw) / 2;
+      if (c.cumReal[i] != null) {
+        last = i;
+        var top = y(c.cumReal[i]);
+        s += '<rect x="' + x.toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, T + ph - top).toFixed(1) + '" rx="2" fill="url(#gb)"/>';
+      }
+      s += '<text class="ax" x="' + (L + band * (i + 0.5)).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + MONTHS[i].charAt(0) + '</text>';
+    }
+    var pts = c.cumPlan.map(function (h, i) { return (L + band * (i + 0.5)).toFixed(1) + ',' + y(h).toFixed(1); });
+    s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#606060" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    c.cumPlan.forEach(function (h, i) { s += '<circle cx="' + (L + band * (i + 0.5)).toFixed(1) + '" cy="' + y(h).toFixed(1) + '" r="2.6" fill="#606060"/>'; });
+    if (last >= 0) {
+      s += '<text class="val" x="' + (L + band * (last + 0.5)).toFixed(1) + '" y="' + (y(c.cumReal[last]) - 6).toFixed(1) + '" text-anchor="middle">' + fmt(toDisp(c.cumReal[last])) + '</text>';
+    }
+    var label = 'Cumul réalisé et cumul prévu par mois, en ' + (unit() === 'h' ? 'heures' : 'jours') + '. ' +
+      (c.n ? 'Réalisé après ' + MONTHS[c.n - 1].toLowerCase() + ' : ' + fmt(toDisp(c.real)) + ', prévu : ' + fmt(toDisp(c.prevu)) + '.' : 'Aucune saisie.');
+    $('chart').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + label + '">' + s + '</svg>';
+  }
+
+  /* ---------- réglages ---------- */
+  function wireSettings() {
+    document.querySelectorAll('.seg button').forEach(function (b) {
+      b.addEventListener('click', function () { state.cfg.unit = b.dataset.u; saveCfg(); update(); });
+    });
+    $('yprev').addEventListener('click', function () { state.cfg.year = Math.max(2000, state.cfg.year - 1); saveCfg(); update(); });
+    $('ynext').addEventListener('click', function () { state.cfg.year = Math.min(2100, state.cfg.year + 1); saveCfg(); update(); });
+    bind($('target'), function () { return inputText(toDisp(yearData().target)); },
+      function (r) { if (r != null && r > 0) setTarget(fromDisp(r)); else if (r === 0) flash('L\'objectif doit être supérieur à 0.'); }, false);
+    bind($('hpd'), function () { return inputText(hpd()); },
+      function (r) { if (r != null && r >= 1 && r <= 24) { state.cfg.hpd = r; saveCfg(); update(); } else if (r != null) flash('Entrez entre 1 et 24 heures par jour.'); }, false);
+  }
+
+  /* ---------- démarrage ---------- */
+  lsLoad();
+  buildMonths();
+  wireSettings();
+  update();
+
+  var timer = setTimeout(function () { setSync(db ? 'slow' : 'local'); }, 10000);
+  (async function connect() {
+    try {
+      if (!window.claude || !window.claude.use) { clearTimeout(timer); setSync('local'); return; }
+      var results = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      var dbn = results[0], user = results[1];
+      if (!dbn || !user) { clearTimeout(timer); setSync('local'); return; }
+      var uid = await user.id();
+      db = dbn; base = 'data/users/' + uid;
+      db.collection(base).onSnapshot(function (snap) {
+        clearTimeout(timer);
+        var fromCache = !!(snap.metadata && snap.metadata.fromCache);
+        if (!snap.docs.length) {
+          if (!fromCache && hasLocalData()) pushAll();
+          setSync('ok');
+          return;
+        }
+        var cfg = {}, years = {}, hours = {};
+        snap.docs.forEach(function (d) {
+          var id = d.id, v = d.data() || {};
+          if (id === 'config') {
+            cfg = { year: +v.year, unit: v.unit === 'j' ? 'j' : 'h', hpd: +v.hpd };
+          } else if (id.indexOf('y-') === 0) {
+            var t = +v.target;
+            if (isFinite(t) && t > 0) years[id.slice(2)] = { target: t, plan: Object.assign({}, v.plan || {}) };
+          } else if (id.indexOf('h-') === 0) {
+            var h = +v.v;
+            if (isFinite(h) && h >= 0) hours[id.slice(2)] = h;
+          }
+        });
+        var merged = Object.assign({}, DEFAULT_CFG, state.cfg);
+        if (isFinite(cfg.year)) merged.year = cfg.year;
+        if (cfg.unit) merged.unit = cfg.unit;
+        if (cfg.hpd >= 1 && cfg.hpd <= 24) merged.hpd = cfg.hpd;
+        state = { cfg: merged, years: years, hours: hours };
+        lsSave(); update(); setSync('ok');
+      }, function () { clearTimeout(timer); db = null; setSync('local'); });
+    } catch (e) { clearTimeout(timer); db = null; setSync('local'); }
+  })();
+})();
+</script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(function () {}); }</script>
+</body>
+</html>
